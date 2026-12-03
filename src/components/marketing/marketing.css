@@ -12,6 +12,15 @@
 .m-wrap{width:calc(100% - 96px);max-width:1240px;margin-inline:auto}
 .m-green{color:var(--m-green)}
 .m-header{height:94px;position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);border-bottom:1px solid #e9eee9;backdrop-filter:blur(16px)}
+.marketing-site .christmas-lights svg{width:100%;height:18px}
+.m-header-lights{position:absolute;bottom:-8px;left:0;width:100%;z-index:1}
+.m-phone-lights{position:absolute;left:12%;right:12%;top:6%;height:10px}
+.m-phone-lights svg{height:10px!important}
+.christmas-site .m-closing>div{position:relative;overflow:hidden;background:#103d30;color:#fff;padding-top:58px}
+.christmas-site .m-closing p,.christmas-site .m-closing small{color:#d0e2d7}
+.christmas-site .m-closing .m-button{background:#fff;color:#123b2d}
+.christmas-site .m-closing .m-button:hover{background:#e4f3e9}
+.m-closing-lights{position:absolute;top:15px;left:6%;right:6%}
 .m-header-inner{height:100%;display:flex;align-items:center;justify-content:space-between;gap:26px}
 .m-brand{display:inline-flex;align-items:center;gap:9px;line-height:1;flex-shrink:0}
 .m-brand img{width:42px;height:42px;object-fit:contain}

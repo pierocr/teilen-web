@@ -1,0 +1,7 @@
+.christmas-lights{height:18px;pointer-events:none;overflow:hidden}
+.christmas-lights svg{display:block;width:100%;height:18px}
+.christmas-lights path{fill:none;stroke:#9abaae;stroke-width:1}
+.christmas-bulb{fill:#d8aa5c;animation:christmas-twinkle 3.6s ease-in-out infinite alternate}
+.christmas-bulb-red{fill:#bd6762;animation-delay:-1.8s}
+@keyframes christmas-twinkle{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.christmas-bulb{animation:none}}

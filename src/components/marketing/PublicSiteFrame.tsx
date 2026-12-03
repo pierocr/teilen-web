@@ -10,6 +10,7 @@ import { useLocale } from "@/components/LanguageProvider";
 import { getMarketingCopy } from "@/lib/marketing-copy";
 import { INSTAGRAM_URL } from "@/lib/seo";
 import { MarketingIcon } from "./MarketingIcon";
+import { ChristmasLights, useChristmas } from "@/components/ChristmasSeason";
 import "./marketing.css";
 
 const PUBLIC_ROUTES = new Set(["/", "/dividir-gastos", "/gastos-compartidos", "/control-de-gastos", "/recordatorios", "/metas-de-ahorro", "/premium", "/preguntas-frecuentes", "/centro-de-ayuda", "/contacto", "/privacidad", "/terminos", "/cookies"]);
@@ -18,10 +19,12 @@ const DownloadContext = createContext<() => void>(() => {});
 export const useMarketingDownload = () => useContext(DownloadContext);
 
 function Brand() {
-  return <Link href="/" className="m-brand" aria-label="Teilen · Inicio"><Image src="/logo_teilen.webp" width={42} height={42} alt="" /><span>teilen</span></Link>;
+  const christmas = useChristmas();
+  return <Link href="/" className="m-brand" aria-label="Teilen · Inicio"><Image src={christmas ? "/images/marketing/logo-navidad.png" : "/logo_teilen.webp"} width={42} height={42} alt="" /><span>teilen</span></Link>;
 }
 
 export function PublicSiteFrame({ children }: { children: ReactNode }) {
+  const christmas = useChristmas();
   const pathname = usePathname();
   const { locale } = useLocale();
   const copy = getMarketingCopy(locale);
@@ -47,7 +50,7 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
   const footerHrefs = [["/dividir-gastos", "/gastos-compartidos", "/control-de-gastos", "/metas-de-ahorro", "/premium"], ["/centro-de-ayuda", "/preguntas-frecuentes", "/contacto"], ["/privacidad", "/terminos", "/cookies"]];
   return (
     <DownloadContext.Provider value={() => setDownloadOpen(true)}>
-      <div className={`marketing-site${DOCUMENT_ROUTES.has(pathname) ? " marketing-document" : ""}`}>
+      <div className={`marketing-site${christmas ? " christmas-site" : ""}${DOCUMENT_ROUTES.has(pathname) ? " marketing-document" : ""}`}>
         <header className="m-header">
           <div className="m-wrap m-header-inner">
             <Brand />
@@ -61,6 +64,7 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
               </div>
             </div>
           </div>
+          <ChristmasLights className="m-header-lights" />
         </header>
         <div className="m-page-content" lang={pathname === "/" ? locale : "es"}>{children}</div>
         <footer className="m-footer">
