@@ -18,9 +18,9 @@ export type PremiumCopy = {
   annualTitle: string;
   annualDescription: string;
   monthlyPrice: string;
-  monthlyUsd: string;
+  monthlyRenewal: string;
   annualPrice: string;
-  annualUsd: string;
+  annualRenewal: string;
   priceCta: string;
   billingNote: string;
   activateTitle: string;
@@ -61,10 +61,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "Todos los beneficios de Premium, con facturación mensual.",
     annualTitle: "Anual",
     annualDescription: "Todos los beneficios de Premium, con facturación anual.",
-    monthlyPrice: "CLP $3.980",
-    monthlyUsd: "≈ US$4,15 al mes",
-    annualPrice: "CLP $19.990",
-    annualUsd: "≈ US$21 al año",
+    monthlyPrice: "CLP $990 / mes por 3 meses",
+    monthlyRenewal: "Luego CLP $3.990 / mes",
+    annualPrice: "CLP $9.900 el primer año",
+    annualRenewal: "Luego CLP $15.990 / año",
     priceCta: "Descargar app",
     billingNote:
       "La suscripción se renueva automáticamente. Puedes gestionarla o cancelarla desde App Store o Google Play, según dónde la hayas contratado.",
@@ -108,10 +108,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "All Premium benefits, billed monthly.",
     annualTitle: "Annual",
     annualDescription: "All Premium benefits, billed annually.",
-    monthlyPrice: "CLP $3,980",
-    monthlyUsd: "≈ US$4.15 per month",
-    annualPrice: "CLP $19,990",
-    annualUsd: "≈ US$21 per year",
+    monthlyPrice: "CLP $990 / month for 3 months",
+    monthlyRenewal: "Then CLP $3,990 / month",
+    annualPrice: "CLP $9,900 for the first year",
+    annualRenewal: "Then CLP $15,990 / year",
     priceCta: "Download app",
     billingNote:
       "Your subscription renews automatically. Manage or cancel it through the App Store or Google Play, depending on where you subscribed.",
@@ -155,10 +155,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "Alle Vorteile von Premium, monatlich abgerechnet.",
     annualTitle: "Jährlich",
     annualDescription: "Alle Vorteile von Premium, jährlich abgerechnet.",
-    monthlyPrice: "3.980 CLP",
-    monthlyUsd: "≈ 4,15 US$ pro Monat",
-    annualPrice: "19.990 CLP",
-    annualUsd: "≈ 21 US$ pro Jahr",
+    monthlyPrice: "990 CLP / Monat für 3 Monate",
+    monthlyRenewal: "Danach 3.990 CLP / Monat",
+    annualPrice: "9.900 CLP im ersten Jahr",
+    annualRenewal: "Danach 15.990 CLP / Jahr",
     priceCta: "App laden",
     billingNote:
       "Dein Abo verlängert sich automatisch. Du kannst es im App Store oder bei Google Play verwalten oder kündigen, je nachdem, wo du es abgeschlossen hast.",
@@ -202,10 +202,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "Todos os benefícios do Premium, com cobrança mensal.",
     annualTitle: "Anual",
     annualDescription: "Todos os benefícios do Premium, com cobrança anual.",
-    monthlyPrice: "CLP $3.980",
-    monthlyUsd: "≈ US$4,15 por mês",
-    annualPrice: "CLP $19.990",
-    annualUsd: "≈ US$21 por ano",
+    monthlyPrice: "CLP $990 / mês por 3 meses",
+    monthlyRenewal: "Depois CLP $3.990 / mês",
+    annualPrice: "CLP $9.900 no primeiro ano",
+    annualRenewal: "Depois CLP $15.990 / ano",
     priceCta: "Baixar app",
     billingNote:
       "A assinatura é renovada automaticamente. Você pode gerenciá-la ou cancelá-la pela App Store ou pelo Google Play, conforme a loja em que assinou.",
@@ -249,10 +249,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "Tutti i vantaggi di Premium, con fatturazione mensile.",
     annualTitle: "Annuale",
     annualDescription: "Tutti i vantaggi di Premium, con fatturazione annuale.",
-    monthlyPrice: "CLP $3.980",
-    monthlyUsd: "≈ US$4,15 al mese",
-    annualPrice: "CLP $19.990",
-    annualUsd: "≈ US$21 all’anno",
+    monthlyPrice: "CLP $990 / mese per 3 mesi",
+    monthlyRenewal: "Poi CLP $3.990 / mese",
+    annualPrice: "CLP $9.900 il primo anno",
+    annualRenewal: "Poi CLP $15.990 / anno",
     priceCta: "Scarica l’app",
     billingNote:
       "L’abbonamento si rinnova automaticamente. Puoi gestirlo o annullarlo dall’App Store o da Google Play, in base allo store in cui lo hai sottoscritto.",
@@ -296,10 +296,10 @@ const premiumCopy: Record<Locale, PremiumCopy> = {
     monthlyDescription: "Tous les avantages de Premium, avec une facturation mensuelle.",
     annualTitle: "Annuel",
     annualDescription: "Tous les avantages de Premium, avec une facturation annuelle.",
-    monthlyPrice: "3 980 CLP",
-    monthlyUsd: "≈ 4,15 $US par mois",
-    annualPrice: "19 990 CLP",
-    annualUsd: "≈ 21 $US par an",
+    monthlyPrice: "990 CLP / mois pendant 3 mois",
+    monthlyRenewal: "Puis 3 990 CLP / mois",
+    annualPrice: "9 900 CLP la première année",
+    annualRenewal: "Puis 15 990 CLP / an",
     priceCta: "Télécharger l’app",
     billingNote:
       "Votre abonnement se renouvelle automatiquement. Vous pouvez le gérer ou le résilier depuis l’App Store ou Google Play, selon la boutique où vous l’avez souscrit.",
