@@ -179,6 +179,8 @@
 .ss-panel>dialog form {padding:0;background:white}
 .ss-panel>[role=status] {color:#00633b;font-weight:700}
 .ss-code {background:#effbf5;border-radius:14px;margin-top:12px;padding:12px 14px;font-size:.9rem}
+.ss-viewed,.ss-pending {font-size:.82rem;font-weight:700;padding:6px 10px;border-radius:20px;background:#e5f7ec;color:#006a40}
+.ss-pending {background:#f0f3f1;color:#52635b}
 .ss-code b {font-size:1.3rem;font-variant-numeric:tabular-nums;letter-spacing:.13em}
 .ss-share small:not(:empty) {display:block;margin-top:8px}
 @media(max-width:680px){

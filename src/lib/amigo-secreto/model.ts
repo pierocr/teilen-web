@@ -16,6 +16,7 @@ export type Panel = {
   groupToken?: string;
   tokens: string[];
   codes: string[];
+  viewed: (boolean | null)[];
 };
 
 export const zone = "America/Santiago";

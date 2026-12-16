@@ -24,6 +24,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), ...admin, settings, reset: z.boolean() }),
   z.object({ action: z.literal("remove"), ...admin, scope: z.enum(["draw", "event"]), confirmation: z.literal("ELIMINAR") }),
   z.object({ action: z.literal("draw"), ...admin, repeat: z.boolean() }),
+  z.object({ action: z.literal("status"), ...admin }),
   z.object({ action: z.literal("open"), ...personal }),
   z.object({ action: z.literal("reveal"), ...personal }),
   z.object({ action: z.literal("edit"), ...personal, wishes }),
@@ -85,7 +86,7 @@ function checkCode(state: State, me: number, code: string) {
 
 function panel(state: State | null, revision: string | null): Panel {
   return { revision, settings: state?.settings ?? null, tokens: state?.tokens ?? [],
-    codes: codes(state?.tokens ?? []), groupToken: state?.groupToken, instant: state?.instant };
+    codes: codes(state?.tokens ?? []), viewed: (state?.tokens ?? []).map((_, i) => state?.viewed?.[i] ?? null), groupToken: state?.groupToken, instant: state?.instant };
 }
 
 function invitation(state: State, me: number | null): Invitation {
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
   const input = parsed.data;
   try {
     if ("token" in input) {
-      const { state, revision } = await readEvent();
+      let { state, revision } = await readEvent();
       if (!state) return expired();
       const me = state.tokens.findIndex(t => equal(t, input.token));
       if (me === -1) {
@@ -118,7 +119,20 @@ export async function POST(request: Request) {
       }
       const denied = checkCode(state, me, input.code);
       if (denied) return denied;
-      if (input.action === "reveal") return json(state.settings.people[state.recipients[me]]);
+      if (input.action === "reveal") {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (!state || state.tokens[me] !== input.token) return expired();
+          const deniedAgain = checkCode(state, me, input.code);
+          if (deniedAgain) return deniedAgain;
+          const recipient = state.settings.people[state.recipients[me]];
+          if (!recipient) return expired();
+          if (state.viewed?.[me]) return json(recipient);
+          state.viewed = state.tokens.map((_, i) => i === me ? true : state!.viewed?.[i] ?? null);
+          if (await writeEvent(revision, state)) return json(recipient);
+          ({ state, revision } = await readEvent());
+        }
+        return conflict();
+      }
       if (input.action === "edit") {
         state.settings.people[me].wishes = input.wishes;
         if (!await writeEvent(revision, state)) return conflict();
@@ -142,6 +156,7 @@ export async function POST(request: Request) {
     if (!(Number(expiry) > Date.now()) || !equal(sign(expiry, password), input.session))
       return fail("Tu sesión terminó. Vuelve a ingresar la clave.", 401);
     const current = await readEvent();
+    if (input.action === "status") return json(panel(current.state, current.revision));
     if (current.revision !== input.revision) return conflict();
     let state = current.state;
     if (input.action === "remove") {
@@ -167,7 +182,7 @@ export async function POST(request: Request) {
         if (existing) person.wishes = existing.wishes;
       }
       state = { settings: next, instant, groupToken: state && !changed ? state.groupToken : token(),
-        codeVersion: state?.codeVersion, tokens: changed ? [] : state?.tokens ?? [], recipients: changed ? [] : state?.recipients ?? [] };
+        codeVersion: state?.codeVersion, tokens: changed ? [] : state?.tokens ?? [], recipients: changed ? [] : state?.recipients ?? [], viewed: changed ? undefined : state?.viewed };
     } else {
       if (!state) return fail("Primero guarda los datos del evento.");
       if (Boolean(state.tokens.length) !== input.repeat) return fail("Confirma si quieres repetir el sorteo.");
@@ -176,6 +191,7 @@ export async function POST(request: Request) {
       if (!result) return fail("No hay un sorteo posible con esas exclusiones.");
       state.recipients = result;
       state.tokens = people.map(token);
+      state.viewed = people.map(() => false);
       state.codeVersion = 2;
       if (input.repeat) state.groupToken = token();
     }

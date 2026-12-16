@@ -4,7 +4,7 @@ import { invitationMessage } from "@/lib/amigo-secreto/invitation";
 import { api, Icon, Modal } from "./ui";
 import { Ticket } from "./Event";
 
-function Share({ name, token, code }: { name: string; token: string; code?: string }) {
+function Share({ name, token, code, viewed }: { name: string; token: string; code?: string; viewed?: boolean | null }) {
   const [message, setMessage] = useState("");
   const [showCode, setShowCode] = useState(false);
   async function send(action: "share" | "copy" | "code") {
@@ -26,6 +26,7 @@ function Share({ name, token, code }: { name: string; token: string; code?: stri
   return <article className="ss-share">
     <div className="ss-row">
       <strong>{name}</strong>
+      {code && <span className={viewed ? "ss-viewed" : "ss-pending"}>{viewed ? "Ya vio su resultado" : viewed === false ? "Aún no lo ha visto" : "Sin registro anterior"}</span>}
       <div className="ss-actions">
         <button onClick={() => send("share")}><Icon name="share"/>{code ? "Compartir invitación" : "Compartir enlace"}</button>
         <button onClick={() => send("copy")}><Icon name="copy"/>{code ? "Copiar mensaje" : "Copiar enlace"}</button>
@@ -180,9 +181,10 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
         </div>
         <p>La portada del grupo muestra la dirección y los deseos. Puedes compartirla en el chat grupal.</p>
         {repeat && <p>Pulsa <b>Compartir invitación</b> y elige el chat privado en WhatsApp. El mensaje incluye el enlace y el código de 4 dígitos. Quien lo reciba podrá ver el resultado y editar los deseos de esa persona.</p>}
+        {repeat && <div className="ss-actions"><p>El estado indica si abrió el regalo. Las visitas anteriores a esta función no quedaron registradas.</p><button disabled={busy} onClick={() => run({action:"status"})}>Actualizar estados</button></div>}
         <Share key={panel.groupToken} name="Portada del grupo" token={panel.groupToken!}/>
         <h2>Participantes ({panel.settings.people.length})</h2>
-        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} code={panel.codes[i]}/> : <p key={i}>{p.name}</p>)}
+        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} code={panel.codes[i]} viewed={panel.viewed[i]}/> : <p key={i}>{p.name}</p>)}
       </>}
     {removal && panel.settings && <RemoveDialog scope={removal} name={panel.settings.title}
       busy={busy} error={error} close={() => { if (!busy) { setRemoval(undefined); setError(""); } }}

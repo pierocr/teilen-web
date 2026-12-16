@@ -10,6 +10,7 @@ export type State = {
   tokens: string[];
   codeVersion?: 2;
   recipients: number[];
+  viewed?: (boolean | null)[];
 };
 
 type Row = { revision: string; ciphertext: string };
