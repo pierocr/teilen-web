@@ -22,7 +22,7 @@ export function ChristmasSeason({ children }: { children: ReactNode }) {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, []);
   useEffect(() => {
-    if (!active) return;
+    if (!active || window.location.pathname === "/amigo-secreto") return;
     const links = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"], link[rel="apple-touch-icon"]'));
     const originals = links.map((link) => ({ link, href: link.getAttribute("href") }));
     links.forEach((link) => link.setAttribute("href", "/icons/icon-navidad.png"));

@@ -33,3 +33,15 @@ test("horas de Santiago con verano, invierno y cambios de hora", async () => {
   assert.equal(eventInstant("2026-09-06", "00:30"), null);
   assert.equal(eventInstant("2026-04-04", "23:30"), null);
 });
+
+test("15 participantes, sin destinatarios repetidos ni autoasignaciones en 10.000 sorteos", () => {
+  for (let iteration = 0; iteration < 10000; iteration++) {
+    const recipients = draw(15, []);
+    assert.equal(recipients.length, 15);
+    assert.equal(new Set(recipients).size, 15);
+    for (let i = 0; i < 15; i++) {
+      assert.ok(recipients.includes(i));
+      assert.notEqual(recipients[i], i);
+    }
+  }
+});

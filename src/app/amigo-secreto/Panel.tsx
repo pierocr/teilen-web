@@ -3,30 +3,71 @@ import type { Panel, Settings } from "@/lib/amigo-secreto/model";
 import { api, Icon, Modal } from "./ui";
 import { Ticket } from "./Event";
 
-function Share({ name, token }: { name: string; token: string }) {
+function Share({ name, token, code }: { name: string; token: string; code?: string }) {
   const [message, setMessage] = useState("");
-  async function send(share: boolean) {
-    const url = location.origin + "/amigo-secreto#" + token;
+  const [showCode, setShowCode] = useState(false);
+  async function send(action: "share" | "copy" | "code") {
+    const url = location.origin + "/amigo-secreto?v=luna#" + token;
+    const text = code
+      ? `¡Hola, ${name}! 🎁 Este es tu enlace personal de Amigo Secreto. No lo reenvíes. Te paso el código por separado.`
+      : "🎄 ¡Acá está la lista de deseos de nuestro Amigo Secreto!";
+    const content = action === "code" ? code! : action === "share" ? text + "\n" + url : url;
     try {
-      if (share && navigator.share) {
-        await navigator.share({ title: "Amigo Secreto", url });
+      if (action === "share" && navigator.share) {
+        await navigator.share({ title: "Amigo Secreto", text, url });
         setMessage("");
       } else {
-        await navigator.clipboard.writeText(url);
-        setMessage("¡Enlace copiado!");
+        await navigator.clipboard.writeText(content);
+        setMessage(action === "code" ? "Código copiado" : action === "share" ? "Mensaje copiado para WhatsApp" : "Enlace copiado");
       }
     } catch (e) {
-      if ((e as Error).name !== "AbortError") window.prompt("Copia el enlace", url);
+      if ((e as Error).name !== "AbortError") window.prompt("Copia para compartir por privado", content);
     }
   }
-  return <article className="ss-row">
-    <strong>{name}</strong>
-    <div className="ss-actions">
-      <small role="status">{message}</small>
-      <button onClick={() => send(true)}><Icon name="share"/>Compartir enlace</button>
-      <button onClick={() => send(false)}><Icon name="copy"/>Copiar</button>
+  return <article className="ss-share">
+    <div className="ss-row">
+      <strong>{name}</strong>
+      <div className="ss-actions">
+        <button onClick={() => send("share")}><Icon name="share"/>Compartir enlace</button>
+        <button onClick={() => send("copy")}><Icon name="copy"/>Copiar</button>
+        {code && <button aria-expanded={showCode} onClick={() => { setShowCode(!showCode); setMessage(""); }}>
+          <Icon name="lock"/>{showCode ? "Ocultar código" : "Ver código"}
+        </button>}
+      </div>
     </div>
+    {showCode && <div className="ss-code ss-actions"><b>{code}</b>
+      <button onClick={() => send("code")}>Copiar código</button>
+      <span>Entrégaselo solo a {name}, por separado.</span>
+    </div>}
+    <small role="status">{message}</small>
   </article>;
+}
+
+type Removal = "event" | "draw";
+
+function RemoveDialog({ scope, name, busy, error, close, submit }: {
+  scope: Removal; name: string; busy: boolean; error: string;
+  close: () => void; submit: (confirmation: string) => void;
+}) {
+  const [word, setWord] = useState("");
+  const all = scope === "event";
+  return <Modal title={all ? "¿Eliminar evento?" : "¿Eliminar sorteo?"} close={close}>
+    <form onSubmit={e => { e.preventDefault(); submit(word.trim()); }}>
+      <strong>{name}</strong>
+      <p>{all
+        ? "Se borrarán el evento, los participantes, los deseos y los resultados."
+        : "Se borrarán los resultados. Conservarás los datos del evento, los participantes, las exclusiones y los deseos."}</p>
+      <p>Todos los enlaces dejarán de funcionar, incluido el del grupo. Esta acción no se puede deshacer.</p>
+      <label>Escribe ELIMINAR para confirmar
+        <input required value={word} autoComplete="off" onChange={e => setWord(e.target.value)}/>
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div className="ss-actions">
+        <button type="button" onClick={close} disabled={busy}>Cancelar</button>
+        <button className="ss-delete" disabled={busy || word.trim() !== "ELIMINAR"}>Confirmar eliminación</button>
+      </div>
+    </form>
+  </Modal>;
 }
 
 type Pair = [string, string];
@@ -86,17 +127,24 @@ function Setup({ settings, save, cancel, busy }: {
 }
 
 export default function Organizer({ close, onLogin }: { close: () => void; onLogin: () => void }) {
+  const [removal, setRemoval] = useState<Removal>();
+  const [notice, setNotice] = useState("");
   const [panel, setPanel] = useState<Panel>();
   const [session, setSession] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function run(data: object) {
+    setNotice("");
     setBusy(true);
     setError("");
     try {
       const next = await api<Panel & {session?: string}>({ ...data, session, revision: panel?.revision });
       if (next.session) { setSession(next.session); onLogin(); }
+      if (removal) {
+        setNotice(removal === "event" ? "Evento eliminado. Puedes crear uno nuevo." : "Sorteo eliminado. Comparte el nuevo enlace del grupo.");
+        setRemoval(undefined);
+      }
       setPanel(next);
       setEditing(!next.settings);
       window.scrollTo(0,0);
@@ -118,6 +166,7 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
   const repeat = panel.tokens.length > 0;
   return <div className="ss-panel">
     <div className="ss-row"><h1>Panel de organización</h1><button onClick={close}>Salir</button></div>
+    {notice && <p role="status">{notice}</p>}
     {editing ? <Setup settings={panel.settings} busy={busy} cancel={() => { setEditing(false); setError(""); }}
       save={(settings, reset) => run({action:"save", settings, reset})}/> :
       panel.settings && <>
@@ -126,13 +175,19 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
           <button disabled={busy} className="ss-primary" onClick={() => {
             if (!repeat || window.confirm("¿Repetir el sorteo? Todos los enlaces actuales dejarán de funcionar, incluido el del grupo.")) run({ action: "draw", repeat });
           }}>{repeat ? "Repetir sorteo" : "Sortear"}</button>
-          <button disabled={busy} onClick={() => setEditing(true)}>Editar evento</button>
+          <button disabled={busy} onClick={() => { setEditing(true); setNotice(""); }}>Editar evento</button>
+          {repeat && <button className="ss-danger" disabled={busy} onClick={() => { setError(""); setRemoval("draw"); }}>Eliminar sorteo</button>}
+          <button className="ss-danger" disabled={busy} onClick={() => { setError(""); setRemoval("event"); }}>Eliminar evento</button>
         </div>
-        <p>Quien tenga el enlace del grupo podrá ver la dirección y los deseos. Cada enlace personal permite ver un resultado y editar los deseos de su titular. No verificamos identidad. Tú también podrías abrirlos. Envía cada uno por privado.</p>
-        <Share name="Portada del grupo" token={panel.groupToken!}/>
+        <p>La portada del grupo muestra la dirección y los deseos. Para enviar una invitación personal, elige <b>Compartir enlace</b> y selecciona el chat privado en WhatsApp. Si no hay menú para compartir, se copiará el mensaje.</p>
+        {repeat && <p>Entrega el código de cada persona por separado. Quien tenga ambos datos podrá ver ese resultado y editar sus deseos, incluso quien organiza. No verificamos la identidad.</p>}
+        <Share key={panel.groupToken} name="Portada del grupo" token={panel.groupToken!}/>
         <h2>Participantes ({panel.settings.people.length})</h2>
-        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]}/> : <p key={i}>{p.name}</p>)}
+        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} code={panel.codes[i]}/> : <p key={i}>{p.name}</p>)}
       </>}
-    {error && <p role="alert">{error}</p>}
+    {removal && panel.settings && <RemoveDialog scope={removal} name={panel.settings.title}
+      busy={busy} error={error} close={() => { if (!busy) { setRemoval(undefined); setError(""); } }}
+      submit={confirmation => run({ action: "remove", scope: removal, confirmation })}/>}
+    {!removal && error && <p role="alert">{error}</p>}
   </div>;
 }

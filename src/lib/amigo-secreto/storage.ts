@@ -69,15 +69,14 @@ export async function readEvent() {
   } else {
     const { data, error } = await supabase().from(table).select("revision,ciphertext").eq("id", true).single();
     if (error) throw error;
-    if (!data.ciphertext) return { revision: data.revision, state: null };
     row = data;
   }
-  return row ? { revision: row.revision, state: decrypt(row.ciphertext) } : { revision: null, state: null };
+  return { revision: row?.revision ?? null, state: row?.ciphertext ? decrypt(row.ciphertext) : null };
 }
 
 // Atomic compare-and-swap prevents an outdated tab from undoing a redraw.
-export async function writeEvent(previous: string | null, state: State) {
-  const row = { revision: randomUUID(), ciphertext: encrypt(state) };
+export async function writeEvent(previous: string | null, state: State | null) {
+  const row = { revision: randomUUID(), ciphertext: state ? encrypt(state) : "" };
   const path = process.env.AMIGO_SECRETO_SQLITE;
   if (path) {
     const changes = await sqlite(path, db => previous

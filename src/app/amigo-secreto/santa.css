@@ -173,3 +173,15 @@
 @media(prefers-reduced-motion:reduce){
   .santa * {transition:none!important;animation:none!important}
 }
+.santa .ss-danger {color:#a01535;border-color:#ebbec8}
+.santa .ss-danger:hover {background:#fff2f4}
+.santa .ss-delete,.santa .ss-delete:hover {background:#a01535;color:white;border-color:#a01535}
+.ss-panel>dialog form {padding:0;background:white}
+.ss-panel>[role=status] {color:#00633b;font-weight:700}
+.ss-code {background:#effbf5;border-radius:14px;margin-top:12px;padding:12px 14px;font-size:.9rem}
+.ss-code b {font-size:1.3rem;font-variant-numeric:tabular-nums;letter-spacing:.13em}
+.ss-share small:not(:empty) {display:block;margin-top:8px}
+@media(max-width:680px){
+  .ss-panel .ss-share .ss-row {flex-wrap:wrap}
+  .ss-share .ss-actions button {padding:.65em .85em}
+}

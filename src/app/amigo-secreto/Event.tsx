@@ -79,7 +79,7 @@ function Directory({ people }: { people: Participant[] }) {
   </section>;
 }
 
-function Personal({ event, token, update }: { event: Invitation; token: string; update: (e: Invitation) => void }) {
+function Personal({ event, token, code, update }: { event: Invitation; token: string; code: string; update: (e: Invitation) => void }) {
   const person = event.people[event.me!];
   const [recipient, setRecipient] = useState<Participant>();
   const [editing, setEditing] = useState(false);
@@ -95,10 +95,10 @@ function Personal({ event, token, update }: { event: Invitation; token: string; 
     setMessage("");
     try {
       if (wishes === undefined) {
-        const result = await api<Participant>({ action: "reveal", token });
+        const result = await api<Participant>({ action: "reveal", token, code });
         if (!document.hidden) setRecipient(result);
       } else {
-        update(await api<Invitation>({ action: "edit", token, wishes }));
+        update(await api<Invitation>({ action: "edit", token, code, wishes }));
         setEditing(false);
         setMessage("¡Listo! Tus deseos quedaron guardados.");
       }
@@ -129,10 +129,10 @@ function Personal({ event, token, update }: { event: Invitation; token: string; 
   </section>;
 }
 
-export function EventView({ initial, token }: { initial: Invitation; token: string }) {
+export function EventView({ initial, token, code }: { initial: Invitation; token: string; code: string }) {
   const [event, setEvent] = useState(initial);
   return <>
-    {event.me !== null && <Personal event={event} update={setEvent} token={token}/>}
+    {event.me !== null && <Personal event={event} update={setEvent} token={token} code={code}/>}
     <Ticket event={event} instant={event.instant}/>
     <Directory people={event.people}/>
   </>;

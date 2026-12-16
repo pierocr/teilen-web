@@ -17,14 +17,16 @@ const settings = z.object({
   exclusions: z.array(z.tuple([index, index])).max(4950),
 });
 const access = z.string().regex(/^[\w-]{43}$/);
+const personal = { token: access, code: z.string().regex(/^\d{8}$/).optional() };
 const admin = { session: text(100), revision: z.uuid().nullable() };
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("login"), password: z.string().max(256) }),
   z.object({ action: z.literal("save"), ...admin, settings, reset: z.boolean() }),
+  z.object({ action: z.literal("remove"), ...admin, scope: z.enum(["draw", "event"]), confirmation: z.literal("ELIMINAR") }),
   z.object({ action: z.literal("draw"), ...admin, repeat: z.boolean() }),
-  z.object({ action: z.literal("open"), token: access }),
-  z.object({ action: z.literal("reveal"), token: access }),
-  z.object({ action: z.literal("edit"), token: access, wishes }),
+  z.object({ action: z.literal("open"), ...personal }),
+  z.object({ action: z.literal("reveal"), ...personal }),
+  z.object({ action: z.literal("edit"), ...personal, wishes }),
 ]);
 
 const token = () => randomBytes(32).toString("base64url");
@@ -43,9 +45,41 @@ const fail = (error: string, code = 400) => json({ error }, code);
 const expired = () => fail("Este enlace ya no sirve. Pide el enlace más reciente a quien organiza.", 403);
 const conflict = () => fail("El grupo cambió en otra pestaña. Vuelve a entrar para ver la última versión.", 409);
 
+// Bind every code to its own random link. Existing draws also get codes
+// without having to rewrite the event, change recipients or rotate links.
+function codes(tokens: string[]) {
+  const used = new Set<string>();
+  return tokens.map(value => {
+    let retry = 0;
+    let code: string;
+    do {
+      const digest = createHmac("sha256", process.env.AMIGO_SECRETO_KEY!)
+        .update("amigo-secreto/code/v1/" + value + "/" + retry++).digest();
+      code = String(digest.readUIntBE(0, 6) % 100000000).padStart(8, "0");
+    } while (used.has(code));
+    used.add(code);
+    return code;
+  });
+}
+
+const failures = new Map<string, { count: number; until: number }>();
+function checkCode(state: State, me: number, code: string) {
+  const id = createHash("sha256").update(state.tokens[me]).digest("hex");
+  const now = Date.now();
+  for (const [key, value] of failures) if (now >= value.until) failures.delete(key);
+  const attempts = failures.get(id) ?? { count: 0, until: now + 60000 };
+  if (attempts.count >= 6) return fail("Espera un minuto antes de volver a intentar.", 429);
+  if (!equal(code, codes(state.tokens)[me])) {
+    attempts.count++;
+    failures.set(id, attempts);
+    return fail("Ese código no corresponde a este enlace.", 403);
+  }
+  failures.delete(id);
+}
+
 function panel(state: State | null, revision: string | null): Panel {
   return { revision, settings: state?.settings ?? null, tokens: state?.tokens ?? [],
-    groupToken: state?.groupToken, instant: state?.instant };
+    codes: codes(state?.tokens ?? []), groupToken: state?.groupToken, instant: state?.instant };
 }
 
 function invitation(state: State, me: number | null): Invitation {
@@ -72,6 +106,12 @@ export async function POST(request: Request) {
         if (input.action !== "open" || !equal(state.groupToken, input.token)) return expired();
         return json(invitation(state, null));
       }
+      if (!input.code) {
+        if (input.action === "open") return json({ locked: true });
+        return fail("Ingresa tu código personal.", 403);
+      }
+      const denied = checkCode(state, me, input.code);
+      if (denied) return denied;
       if (input.action === "reveal") return json(state.settings.people[state.recipients[me]]);
       if (input.action === "edit") {
         state.settings.people[me].wishes = input.wishes;
@@ -97,7 +137,13 @@ export async function POST(request: Request) {
     const current = await readEvent();
     if (current.revision !== input.revision) return conflict();
     let state = current.state;
-    if (input.action === "save") {
+    if (input.action === "remove") {
+      if (!state) return fail("Ya no hay un evento activo.");
+      if (input.scope === "draw" && !state.tokens.length) return fail("Aún no se ha hecho el sorteo.");
+      state = input.scope === "event" ? null : {
+        settings: state.settings, instant: state.instant, groupToken: token(), tokens: [], recipients: [],
+      };
+    } else if (input.action === "save") {
       const next = input.settings;
       const instant = eventInstant(next.date, next.time);
       if (!instant) return fail("Elige otra hora. Esa hora no es válida o se repite en Santiago.");
