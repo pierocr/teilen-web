@@ -35,7 +35,10 @@ function equal(a: string, b: string) {
   return timingSafeEqual(digest(a), digest(b));
 }
 function sign(expiry: string, password: string) {
-  return expiry + "." + createHmac("sha256", password).update("amigo-secreto:" + expiry).digest("base64url");
+  // The password alone cannot sign a session. Changing it invalidates existing sessions.
+  const signature = createHmac("sha256", process.env.AMIGO_SECRETO_KEY!)
+    .update("amigo-secreto/admin/v2/" + expiry + "/" + password).digest("base64url");
+  return expiry + "." + signature;
 }
 
 function json(body: unknown, status = 200) {
@@ -124,8 +127,9 @@ export async function POST(request: Request) {
     }
 
     const password = process.env.AMIGO_SECRETO_ADMIN;
-    if (!password || password.length < 16 || password.length > 256)
-      return fail("Falta configurar la clave de organización en el servidor.", 503);
+    if (!password) return fail("Falta configurar la clave de organización en el servidor.", 503);
+    if (password.length < 8 || password.length > 256)
+      return fail("La clave configurada en el servidor debe tener entre 8 y 256 caracteres.", 503);
     if (input.action === "login") {
       if (Date.now() > until) { attempts = 0; until = Date.now() + 60000; }
       if (attempts >= 10) return fail("Espera un minuto antes de volver a intentar.", 429);

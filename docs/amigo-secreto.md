@@ -8,7 +8,7 @@ Usa el gestor de secretos del hosting o `.env.local` para desarrollo. Mantén lo
 
 | Variable | Uso |
 | --- | --- |
-| `AMIGO_SECRETO_ADMIN` | Clave privada del panel de 16 a 256 caracteres. Usa una contraseña larga, única y aleatoria. Cambiarla invalida las sesiones del panel. |
+| `AMIGO_SECRETO_ADMIN` | Clave privada del panel de 8 a 256 caracteres. Se recomienda una contraseña única, aleatoria y de al menos 16 caracteres. En Vercel, actualiza la variable de producción y vuelve a desplegar. El cambio invalida las sesiones del panel. |
 | `AMIGO_SECRETO_KEY` | Clave independiente de cifrado AES-256-GCM. Genera 64 caracteres hexadecimales con `openssl rand -hex 32`. Guárdala junto a tus respaldos de manera segura y separada de la base. Cambiarla sin volver a cifrar deja el evento ilegible. |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto de Supabase que usa la web. Requerida para la opción Supabase. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública de la web. Por sí sola no da acceso al evento. |
