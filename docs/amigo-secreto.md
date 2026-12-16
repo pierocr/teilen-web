@@ -30,6 +30,10 @@ Usa el gestor de secretos del hosting o `.env.local` para desarrollo. Mantén lo
 
 8. **Eliminar sorteo** conserva el evento, las personas, sus deseos y las exclusiones. Anula los resultados y genera una nueva portada de grupo. **Eliminar evento** vacía la fila cifrada y deja el formulario listo para empezar de nuevo. Ambas opciones requieren escribir ELIMINAR y revocan los enlaces anteriores.
 
+## Compatibilidad del panel
+
+Las solicitudes y respuestas de organización incluyen `panelVersion`, definida en `src/lib/amigo-secreto/model.ts`. Increméntala si un cambio impide que la versión anterior muestre el panel. El servidor responde con 409 a las pestañas desactualizadas antes de aplicar cambios. Para continuar, recarga la página e ingresa otra vez. Los enlaces de participantes y del grupo son independientes de esta versión.
+
 ## Privacidad y pruebas
 
 Los enlaces contienen 32 bytes aleatorios después de `#`. El cliente los envía en el cuerpo de un POST al servidor. El panel no recibe la lista de asignaciones. Quien tenga el enlace personal puede usarlo, incluida la persona que organiza. No se verifica la identidad. La miniatura de Luna es pública e idéntica para todas las personas. No compartas capturas ni enlaces personales en el chat grupal. Los cambios de preferencias se ven al volver a abrir o recargar la página. Revocar un enlace impide nuevas consultas, pero no borra información ya vista o copiada.

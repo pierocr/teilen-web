@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Panel, Settings } from "@/lib/amigo-secreto/model";
+import { panelUpdateMessage, panelVersion, type Panel, type Settings } from "@/lib/amigo-secreto/model";
 import { invitationMessage } from "@/lib/amigo-secreto/invitation";
 import { api, Icon, Modal } from "./ui";
 import { Ticket } from "./Event";
@@ -132,7 +132,8 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
     setBusy(true);
     setError("");
     try {
-      const next = await api<Panel & {session?: string}>({ ...data, session, revision: panel?.revision });
+      const next = await api<Panel & {session?: string}>({ ...data, panelVersion, session, revision: panel?.revision });
+      if (next.panelVersion !== panelVersion) throw new Error(panelUpdateMessage);
       if (next.session) { setSession(next.session); onLogin(); }
       if (removal) {
         setNotice(removal === "event" ? "Evento eliminado. Puedes crear uno nuevo." : "Sorteo eliminado. Comparte el nuevo enlace del grupo.");

@@ -9,7 +9,11 @@ export type EventData = {
 };
 export type Settings = EventData & { exclusions: [number, number][] };
 export type Invitation = EventData & { instant: string; me: number | null };
+// Bump when the organizer UI can no longer read the previous panel format.
+export const panelVersion = 2;
+export const panelUpdateMessage = "Esta pestaña tiene una versión anterior del panel. Recarga la página y vuelve a ingresar con tu clave.";
 export type Panel = {
+  panelVersion: number;
   settings: Settings | null;
   revision: string | null;
   instant?: string;

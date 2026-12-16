@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { draw } from "@/lib/amigo-secreto/draw";
-import { eventInstant, type Invitation, type Panel } from "@/lib/amigo-secreto/model";
+import { eventInstant, panelUpdateMessage, panelVersion, type Invitation, type Panel } from "@/lib/amigo-secreto/model";
 import { readEvent, writeEvent, type State } from "@/lib/amigo-secreto/storage";
 
 export const runtime = "nodejs";
@@ -18,9 +18,10 @@ const settings = z.object({
 });
 const access = z.string().regex(/^[\w-]{43}$/);
 const personal = { token: access };
-const admin = { session: text(100), revision: z.uuid().nullable() };
+const version = z.number().optional();
+const admin = { session: text(100), revision: z.uuid().nullable(), panelVersion: version };
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("login"), password: z.string().max(256) }),
+  z.object({ action: z.literal("login"), password: z.string().max(256), panelVersion: version }),
   z.object({ action: z.literal("save"), ...admin, settings, reset: z.boolean() }),
   z.object({ action: z.literal("remove"), ...admin, scope: z.enum(["draw", "event"]), confirmation: z.literal("ELIMINAR") }),
   z.object({ action: z.literal("draw"), ...admin, repeat: z.boolean() }),
@@ -50,7 +51,7 @@ const expired = () => fail("Este enlace ya no sirve. Pide el enlace más recient
 const conflict = () => fail("El grupo cambió en otra pestaña. Vuelve a entrar para ver la última versión.", 409);
 
 function panel(state: State | null, revision: string | null): Panel {
-  return { revision, settings: state?.settings ?? null, tokens: state?.tokens ?? [],
+  return { panelVersion, revision, settings: state?.settings ?? null, tokens: state?.tokens ?? [],
     viewed: (state?.tokens ?? []).map((_, i) => state?.viewed?.[i] ?? null), groupToken: state?.groupToken, instant: state?.instant };
 }
 
@@ -97,6 +98,8 @@ export async function POST(request: Request) {
       return json(invitation(state, me));
     }
 
+    // Old tabs still read codes[i]. Return an inline error before sending data or applying changes.
+    if (input.panelVersion !== panelVersion) return fail(panelUpdateMessage, 409);
     const password = process.env.AMIGO_SECRETO_ADMIN;
     if (!password) return fail("Falta configurar la clave de organización en el servidor.", 503);
     if (password.length < 8 || password.length > 256)
