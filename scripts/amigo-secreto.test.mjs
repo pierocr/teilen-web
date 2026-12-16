@@ -46,18 +46,16 @@ test("15 participantes, sin destinatarios repetidos ni autoasignaciones en 10.00
   }
 });
 
-test("cada mensaje personal contiene un solo enlace y su código, y la portada no incluye códigos", async () => {
+test("cada mensaje personal contiene un solo enlace sin código, y la portada no incluye códigos", async () => {
   const { invitationMessage } = await import("../src/lib/amigo-secreto/invitation.ts");
   const base = "https://www.teilen.cl/amigo-secreto?v=luna#";
   for (let i = 0; i < 15; i++) {
-    const code = String(3100 + i);
     const name = "Persona " + (i + 1);
     const url = base + "a".repeat(41) + String(i).padStart(2, "0");
-    const message = invitationMessage(name, url, code);
+    const message = invitationMessage(name, url, true);
     assert.ok(message.includes(name));
-    assert.equal(message.split(code).length, 2);
+    assert.doesNotMatch(message, /código/i);
     assert.deepEqual(message.match(/https:\/\/\S+/g), [url]);
-    assert.ok(!url.includes(code));
   }
   assert.doesNotMatch(invitationMessage("Portada del grupo", base + "b".repeat(43)), /código|\d{4}/i);
 });

@@ -17,7 +17,7 @@ const settings = z.object({
   exclusions: z.array(z.tuple([index, index])).max(4950),
 });
 const access = z.string().regex(/^[\w-]{43}$/);
-const personal = { token: access, code: z.string().regex(/^(?:\d{4}|\d{8})$/).optional() };
+const personal = { token: access };
 const admin = { session: text(100), revision: z.uuid().nullable() };
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("login"), password: z.string().max(256) }),
@@ -49,44 +49,9 @@ const fail = (error: string, code = 400) => json({ error }, code);
 const expired = () => fail("Este enlace ya no sirve. Pide el enlace más reciente a quien organiza.", 403);
 const conflict = () => fail("El grupo cambió en otra pestaña. Vuelve a entrar para ver la última versión.", 409);
 
-// Bind every code to its own random link. Existing draws also get codes
-// without having to rewrite the event, change recipients or rotate links.
-function codes(tokens: string[], legacy = false) {
-  const used = new Set<string>();
-  return tokens.map(value => {
-    let retry = 0;
-    let code: string;
-    do {
-      const digest = createHmac("sha256", process.env.AMIGO_SECRETO_KEY!)
-        .update(`amigo-secreto/code/v${legacy ? 1 : 2}/${value}/${retry++}`).digest();
-      const number = digest.readUIntBE(0, 6);
-      code = legacy ? String(number % 100000000).padStart(8, "0") : String(1000 + number % 9000);
-    } while (used.has(code));
-    used.add(code);
-    return code;
-  });
-}
-
-const failures = new Map<string, { count: number; until: number }>();
-function checkCode(state: State, me: number, code: string) {
-  const id = createHash("sha256").update(state.tokens[me]).digest("hex");
-  const now = Date.now();
-  for (const [key, value] of failures) if (now >= value.until) failures.delete(key);
-  const attempts = failures.get(id) ?? { count: 0, until: now + 60000 };
-  if (attempts.count >= 6) return fail("Espera un minuto antes de volver a intentar.", 429);
-  // Previously sent eight-digit invitations stay valid until that draw ends.
-  const legacy = code.length === 8 && state.codeVersion === undefined;
-  if (!equal(code, codes(state.tokens, legacy)[me])) {
-    attempts.count++;
-    failures.set(id, attempts);
-    return fail("Ese código no corresponde a este enlace.", 403);
-  }
-  failures.delete(id);
-}
-
 function panel(state: State | null, revision: string | null): Panel {
   return { revision, settings: state?.settings ?? null, tokens: state?.tokens ?? [],
-    codes: codes(state?.tokens ?? []), viewed: (state?.tokens ?? []).map((_, i) => state?.viewed?.[i] ?? null), groupToken: state?.groupToken, instant: state?.instant };
+    viewed: (state?.tokens ?? []).map((_, i) => state?.viewed?.[i] ?? null), groupToken: state?.groupToken, instant: state?.instant };
 }
 
 function invitation(state: State, me: number | null): Invitation {
@@ -113,17 +78,9 @@ export async function POST(request: Request) {
         if (input.action !== "open" || !equal(state.groupToken, input.token)) return expired();
         return json(invitation(state, null));
       }
-      if (!input.code) {
-        if (input.action === "open") return json({ locked: true });
-        return fail("Ingresa tu código personal.", 403);
-      }
-      const denied = checkCode(state, me, input.code);
-      if (denied) return denied;
       if (input.action === "reveal") {
         for (let attempt = 0; attempt < 5; attempt++) {
           if (!state || state.tokens[me] !== input.token) return expired();
-          const deniedAgain = checkCode(state, me, input.code);
-          if (deniedAgain) return deniedAgain;
           const recipient = state.settings.people[state.recipients[me]];
           if (!recipient) return expired();
           if (state.viewed?.[me]) return json(recipient);

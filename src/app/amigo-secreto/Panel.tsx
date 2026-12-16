@@ -4,20 +4,19 @@ import { invitationMessage } from "@/lib/amigo-secreto/invitation";
 import { api, Icon, Modal } from "./ui";
 import { Ticket } from "./Event";
 
-function Share({ name, token, code, viewed }: { name: string; token: string; code?: string; viewed?: boolean | null }) {
+function Share({ name, token, personal = false, viewed }: { name: string; token: string; personal?: boolean; viewed?: boolean | null }) {
   const [message, setMessage] = useState("");
-  const [showCode, setShowCode] = useState(false);
-  async function send(action: "share" | "copy" | "code") {
+  async function send(action: "share" | "copy") {
     const url = location.origin + "/amigo-secreto?v=luna#" + token;
-    const text = invitationMessage(name, url, code);
-    const content = action === "code" ? code! : action === "copy" && !code ? url : text;
+    const text = invitationMessage(name, url, personal);
+    const content = action === "copy" && !personal ? url : text;
     try {
       if (action === "share" && navigator.share) {
         await navigator.share({ text });
         setMessage("");
       } else {
         await navigator.clipboard.writeText(content);
-        setMessage(action === "code" ? "Código copiado" : action === "share" || code ? "Mensaje copiado para WhatsApp" : "Enlace copiado");
+        setMessage(action === "share" || personal ? "Mensaje copiado para WhatsApp" : "Enlace copiado");
       }
     } catch (e) {
       if ((e as Error).name !== "AbortError") window.prompt("Copia para compartir por privado", content);
@@ -26,19 +25,13 @@ function Share({ name, token, code, viewed }: { name: string; token: string; cod
   return <article className="ss-share">
     <div className="ss-row">
       <strong>{name}</strong>
-      {code && <span className={viewed ? "ss-viewed" : "ss-pending"}>{viewed ? "Ya vio su resultado" : viewed === false ? "Aún no lo ha visto" : "Sin registro anterior"}</span>}
+      {personal && <span className={viewed ? "ss-viewed" : "ss-pending"}>{viewed ? "Ya vio su resultado" : viewed === false ? "Aún no lo ha visto" : "Sin registro anterior"}</span>}
       <div className="ss-actions">
-        <button onClick={() => send("share")}><Icon name="share"/>{code ? "Compartir invitación" : "Compartir enlace"}</button>
-        <button onClick={() => send("copy")}><Icon name="copy"/>{code ? "Copiar mensaje" : "Copiar enlace"}</button>
-        {code && <button aria-expanded={showCode} onClick={() => { setShowCode(!showCode); setMessage(""); }}>
-          <Icon name="lock"/>{showCode ? "Ocultar código" : "Ver código"}
-        </button>}
+        <button onClick={() => send("share")}><Icon name="share"/>{personal ? "Compartir invitación" : "Compartir enlace"}</button>
+        <button onClick={() => send("copy")}><Icon name="copy"/>{personal ? "Copiar mensaje" : "Copiar enlace"}</button>
+
       </div>
     </div>
-    {showCode && <div className="ss-code ss-actions"><b>{code}</b>
-      <button onClick={() => send("code")}>Copiar código</button>
-      <span>Este código ya va incluido en el mensaje de {name}.</span>
-    </div>}
     <small role="status">{message}</small>
   </article>;
 }
@@ -180,11 +173,11 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
           <button className="ss-danger" disabled={busy} onClick={() => { setError(""); setRemoval("event"); }}>Eliminar evento</button>
         </div>
         <p>La portada del grupo muestra la dirección y los deseos. Puedes compartirla en el chat grupal.</p>
-        {repeat && <p>Pulsa <b>Compartir invitación</b> y elige el chat privado en WhatsApp. El mensaje incluye el enlace y el código de 4 dígitos. Quien lo reciba podrá ver el resultado y editar los deseos de esa persona.</p>}
+        {repeat && <p>Pulsa <b>Compartir invitación</b> y elige el chat privado en WhatsApp. El mensaje incluye su enlace personal. Quien lo reciba podrá ver el resultado y editar los deseos de esa persona.</p>}
         {repeat && <div className="ss-actions"><p>El estado indica si abrió el regalo. Las visitas anteriores a esta función no quedaron registradas.</p><button disabled={busy} onClick={() => run({action:"status"})}>Actualizar estados</button></div>}
         <Share key={panel.groupToken} name="Portada del grupo" token={panel.groupToken!}/>
         <h2>Participantes ({panel.settings.people.length})</h2>
-        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} code={panel.codes[i]} viewed={panel.viewed[i]}/> : <p key={i}>{p.name}</p>)}
+        {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} personal viewed={panel.viewed[i]}/> : <p key={i}>{p.name}</p>)}
       </>}
     {removal && panel.settings && <RemoveDialog scope={removal} name={panel.settings.title}
       busy={busy} error={error} close={() => { if (!busy) { setRemoval(undefined); setError(""); } }}

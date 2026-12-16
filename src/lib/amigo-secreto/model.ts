@@ -15,7 +15,6 @@ export type Panel = {
   instant?: string;
   groupToken?: string;
   tokens: string[];
-  codes: string[];
   viewed: (boolean | null)[];
 };
 

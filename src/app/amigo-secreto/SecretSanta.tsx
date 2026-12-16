@@ -13,31 +13,7 @@ const steps = [
   ["gift", "Descubre a quién regalas", "Conoce en secreto a tu amigo o amiga secreta ¡y a preparar su regalo!"],
 ] as const;
 
-type Access = { token: string; event: Invitation; code: string };
-
-function Unlock({ token, close, onOpen }: { token: string; close: () => void; onOpen: (data: Access) => void }) {
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  return <Modal title="Tu código personal" close={close}>
-    <form onSubmit={async e => {
-      e.preventDefault();
-      const code = String(new FormData(e.currentTarget).get("code")).trim();
-      setBusy(true);
-      setError("");
-      try {
-        const event = await api<Invitation>({ action: "open", token, code });
-        if (location.hash === "#" + token && e.target instanceof HTMLFormElement && e.target.isConnected)
-          onOpen({ event, code, token });
-      } catch (e) { setError((e as Error).message); }
-      finally { setBusy(false); }
-    }}>
-      <p>Busca el código de 4 dígitos en el mismo mensaje de tu invitación. No lo compartas con el grupo.</p>
-      <label>Código personal<input name="code" type="password" inputMode="numeric" pattern="[0-9]{4}([0-9]{4})?" placeholder="4 dígitos" maxLength={8} required autoComplete="one-time-code"/></label>
-      {error && <p role="alert">{error}</p>}
-      <button className="ss-primary" disabled={busy}>Entrar a mi invitación</button>
-    </form>
-  </Modal>;
-}
+type Access = { token: string; event: Invitation };
 
 function Enter({ close }: { close: () => void }) {
   const [error, setError] = useState("");
@@ -62,24 +38,21 @@ export default function SecretSanta() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [mode, setMode] = useState<"admin" | "enter" | null>(null);
   const [data, setData] = useState<Access>();
-  const [locked, setLocked] = useState("");
   const [status, setStatus] = useState("");
   useEffect(() => {
     let version = 0;
     async function open() {
       const id = ++version;
       setData(undefined);
-      setLocked("");
       setMode(null);
       setPanelOpen(false);
       const token = location.hash.slice(1);
       if (!token) { setStatus(""); return; }
       setStatus("Abriendo tu invitación…");
       try {
-        const event = await api<Invitation | { locked: true }>({ action:"open", token });
+        const event = await api<Invitation>({ action:"open", token });
         if (version !== id) return;
-        if ("locked" in event) setLocked(token);
-        else setData({token, event, code: ""});
+        setData({token, event});
         setStatus("");
       } catch (e) { if (version === id) setStatus((e as Error).message); }
     }
@@ -103,7 +76,7 @@ export default function SecretSanta() {
         </Link>
         <nav>
           <button onClick={() => scroll(event ? "deseos" : "pasos")}>{event ? "Lista de deseos" : "Cómo funciona"}</button>
-          {data?.code ? <button onClick={() => location.replace("/amigo-secreto")}><Icon name="lock"/>Cerrar invitación</button>
+          {data?.event.me !== null && data ? <button onClick={() => location.replace("/amigo-secreto")}><Icon name="lock"/>Cerrar invitación</button>
             : <button onClick={() => setMode("admin")}><Icon name="lock"/>Panel de organización</button>}
         </nav>
       </header>
@@ -121,7 +94,7 @@ export default function SecretSanta() {
       </div>
     </div>
     <div className="ss-container ss-content">
-      {data ? <EventView key={data.token} token={data.token} initial={data.event} code={data.code}/> :
+      {data ? <EventView key={data.token} token={data.token} initial={data.event}/> :
         <section id="pasos" className="ss-steps">
           <h2>Cómo funciona</h2>
           <div>{steps.map(([icon,title,desc]) => <div key={icon}><Icon name={icon}/><h3>{title}</h3><p>{desc}</p></div>)}</div>
@@ -134,8 +107,6 @@ export default function SecretSanta() {
       close();
     }}/>}
     {mode === "enter" && <Enter close={close}/>}
-    {locked && <Unlock key={locked} token={locked}
-      close={() => { setLocked(""); location.replace("/amigo-secreto"); }}
-      onOpen={access => { setLocked(""); setData(access); }}/>}
+
   </>;
 }
