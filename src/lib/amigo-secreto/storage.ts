@@ -8,6 +8,7 @@ export type State = {
   instant: string;
   groupToken: string;
   tokens: string[];
+  codeVersion?: 2;
   recipients: number[];
 };
 

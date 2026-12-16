@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Panel, Settings } from "@/lib/amigo-secreto/model";
+import { invitationMessage } from "@/lib/amigo-secreto/invitation";
 import { api, Icon, Modal } from "./ui";
 import { Ticket } from "./Event";
 
@@ -8,17 +9,15 @@ function Share({ name, token, code }: { name: string; token: string; code?: stri
   const [showCode, setShowCode] = useState(false);
   async function send(action: "share" | "copy" | "code") {
     const url = location.origin + "/amigo-secreto?v=luna#" + token;
-    const text = code
-      ? `¡Hola, ${name}! 🎁 Este es tu enlace personal de Amigo Secreto. No lo reenvíes. Te paso el código por separado.`
-      : "🎄 ¡Acá está la lista de deseos de nuestro Amigo Secreto!";
-    const content = action === "code" ? code! : action === "share" ? text + "\n" + url : url;
+    const text = invitationMessage(name, url, code);
+    const content = action === "code" ? code! : action === "copy" && !code ? url : text;
     try {
       if (action === "share" && navigator.share) {
-        await navigator.share({ title: "Amigo Secreto", text, url });
+        await navigator.share({ text });
         setMessage("");
       } else {
         await navigator.clipboard.writeText(content);
-        setMessage(action === "code" ? "Código copiado" : action === "share" ? "Mensaje copiado para WhatsApp" : "Enlace copiado");
+        setMessage(action === "code" ? "Código copiado" : action === "share" || code ? "Mensaje copiado para WhatsApp" : "Enlace copiado");
       }
     } catch (e) {
       if ((e as Error).name !== "AbortError") window.prompt("Copia para compartir por privado", content);
@@ -28,8 +27,8 @@ function Share({ name, token, code }: { name: string; token: string; code?: stri
     <div className="ss-row">
       <strong>{name}</strong>
       <div className="ss-actions">
-        <button onClick={() => send("share")}><Icon name="share"/>Compartir enlace</button>
-        <button onClick={() => send("copy")}><Icon name="copy"/>Copiar</button>
+        <button onClick={() => send("share")}><Icon name="share"/>{code ? "Compartir invitación" : "Compartir enlace"}</button>
+        <button onClick={() => send("copy")}><Icon name="copy"/>{code ? "Copiar mensaje" : "Copiar enlace"}</button>
         {code && <button aria-expanded={showCode} onClick={() => { setShowCode(!showCode); setMessage(""); }}>
           <Icon name="lock"/>{showCode ? "Ocultar código" : "Ver código"}
         </button>}
@@ -37,7 +36,7 @@ function Share({ name, token, code }: { name: string; token: string; code?: stri
     </div>
     {showCode && <div className="ss-code ss-actions"><b>{code}</b>
       <button onClick={() => send("code")}>Copiar código</button>
-      <span>Entrégaselo solo a {name}, por separado.</span>
+      <span>Este código ya va incluido en el mensaje de {name}.</span>
     </div>}
     <small role="status">{message}</small>
   </article>;
@@ -179,8 +178,8 @@ export default function Organizer({ close, onLogin }: { close: () => void; onLog
           {repeat && <button className="ss-danger" disabled={busy} onClick={() => { setError(""); setRemoval("draw"); }}>Eliminar sorteo</button>}
           <button className="ss-danger" disabled={busy} onClick={() => { setError(""); setRemoval("event"); }}>Eliminar evento</button>
         </div>
-        <p>La portada del grupo muestra la dirección y los deseos. Para enviar una invitación personal, elige <b>Compartir enlace</b> y selecciona el chat privado en WhatsApp. Si no hay menú para compartir, se copiará el mensaje.</p>
-        {repeat && <p>Entrega el código de cada persona por separado. Quien tenga ambos datos podrá ver ese resultado y editar sus deseos, incluso quien organiza. No verificamos la identidad.</p>}
+        <p>La portada del grupo muestra la dirección y los deseos. Puedes compartirla en el chat grupal.</p>
+        {repeat && <p>Pulsa <b>Compartir invitación</b> y elige el chat privado en WhatsApp. El mensaje incluye el enlace y el código de 4 dígitos. Quien lo reciba podrá ver el resultado y editar los deseos de esa persona.</p>}
         <Share key={panel.groupToken} name="Portada del grupo" token={panel.groupToken!}/>
         <h2>Participantes ({panel.settings.people.length})</h2>
         {panel.settings.people.map((p,i) => repeat ? <Share key={panel.tokens[i]} name={p.name} token={panel.tokens[i]} code={panel.codes[i]}/> : <p key={i}>{p.name}</p>)}

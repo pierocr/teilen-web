@@ -31,8 +31,8 @@ function Unlock({ token, close, onOpen }: { token: string; close: () => void; on
       } catch (e) { setError((e as Error).message); }
       finally { setBusy(false); }
     }}>
-      <p>Quien organiza te enviará un código por separado. No lo compartas con el grupo.</p>
-      <label>Código de 8 dígitos<input name="code" type="password" inputMode="numeric" pattern="[0-9]{8}" maxLength={8} required autoComplete="one-time-code"/></label>
+      <p>Busca el código de 4 dígitos en el mismo mensaje de tu invitación. No lo compartas con el grupo.</p>
+      <label>Código personal<input name="code" type="password" inputMode="numeric" pattern="[0-9]{4}([0-9]{4})?" placeholder="4 dígitos" maxLength={8} required autoComplete="one-time-code"/></label>
       {error && <p role="alert">{error}</p>}
       <button className="ss-primary" disabled={busy}>Entrar a mi invitación</button>
     </form>

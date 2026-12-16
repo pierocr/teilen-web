@@ -17,7 +17,7 @@ const settings = z.object({
   exclusions: z.array(z.tuple([index, index])).max(4950),
 });
 const access = z.string().regex(/^[\w-]{43}$/);
-const personal = { token: access, code: z.string().regex(/^\d{8}$/).optional() };
+const personal = { token: access, code: z.string().regex(/^(?:\d{4}|\d{8})$/).optional() };
 const admin = { session: text(100), revision: z.uuid().nullable() };
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("login"), password: z.string().max(256) }),
@@ -47,15 +47,16 @@ const conflict = () => fail("El grupo cambió en otra pestaña. Vuelve a entrar 
 
 // Bind every code to its own random link. Existing draws also get codes
 // without having to rewrite the event, change recipients or rotate links.
-function codes(tokens: string[]) {
+function codes(tokens: string[], legacy = false) {
   const used = new Set<string>();
   return tokens.map(value => {
     let retry = 0;
     let code: string;
     do {
       const digest = createHmac("sha256", process.env.AMIGO_SECRETO_KEY!)
-        .update("amigo-secreto/code/v1/" + value + "/" + retry++).digest();
-      code = String(digest.readUIntBE(0, 6) % 100000000).padStart(8, "0");
+        .update(`amigo-secreto/code/v${legacy ? 1 : 2}/${value}/${retry++}`).digest();
+      const number = digest.readUIntBE(0, 6);
+      code = legacy ? String(number % 100000000).padStart(8, "0") : String(1000 + number % 9000);
     } while (used.has(code));
     used.add(code);
     return code;
@@ -69,7 +70,9 @@ function checkCode(state: State, me: number, code: string) {
   for (const [key, value] of failures) if (now >= value.until) failures.delete(key);
   const attempts = failures.get(id) ?? { count: 0, until: now + 60000 };
   if (attempts.count >= 6) return fail("Espera un minuto antes de volver a intentar.", 429);
-  if (!equal(code, codes(state.tokens)[me])) {
+  // Previously sent eight-digit invitations stay valid until that draw ends.
+  const legacy = code.length === 8 && state.codeVersion === undefined;
+  if (!equal(code, codes(state.tokens, legacy)[me])) {
     attempts.count++;
     failures.set(id, attempts);
     return fail("Ese código no corresponde a este enlace.", 403);
@@ -160,7 +163,7 @@ export async function POST(request: Request) {
         if (existing) person.wishes = existing.wishes;
       }
       state = { settings: next, instant, groupToken: state && !changed ? state.groupToken : token(),
-        tokens: changed ? [] : state?.tokens ?? [], recipients: changed ? [] : state?.recipients ?? [] };
+        codeVersion: state?.codeVersion, tokens: changed ? [] : state?.tokens ?? [], recipients: changed ? [] : state?.recipients ?? [] };
     } else {
       if (!state) return fail("Primero guarda los datos del evento.");
       if (Boolean(state.tokens.length) !== input.repeat) return fail("Confirma si quieres repetir el sorteo.");
@@ -169,6 +172,7 @@ export async function POST(request: Request) {
       if (!result) return fail("No hay un sorteo posible con esas exclusiones.");
       state.recipients = result;
       state.tokens = people.map(token);
+      state.codeVersion = 2;
       if (input.repeat) state.groupToken = token();
     }
     const revision = await writeEvent(current.revision, state);
