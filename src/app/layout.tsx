@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import Script from "next/script";
 import { Toaster } from "@/components/Toaster";
 import { PWAInstaller } from "@/components/PWAInstaller";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -22,7 +21,7 @@ import {
 const font = Plus_Jakarta_Sans({
   subsets: ["latin"],
   display: "swap",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "variable",
   preload: true,
 });
 
@@ -139,8 +138,6 @@ export const viewport: Viewport = {
   ],
 };
 
-const GA_MEASUREMENT_ID = "G-KZ0R9BG6N5";
-
 export default function RootLayout({
   children,
 }: {
@@ -152,23 +149,6 @@ export default function RootLayout({
 
   return (
     <html lang="es-CL">
-      <head>
-        <Script
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-          // ga-init queues events in dataLayer while this network-heavy script loads.
-          strategy="lazyOnload"
-        />
-        <Script id="ga-init" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}', {
-              page_location: window.location.origin + window.location.pathname
-            });
-          `}
-        </Script>
-      </head>
       <body className={`${font.className} min-h-dvh antialiased`}>
         <ChristmasSeason><LanguageProvider>
           <a href="#main-content" className="skip-link">
@@ -198,7 +178,7 @@ export default function RootLayout({
           <Toaster />
           <PWAInstaller />
         </LanguageProvider></ChristmasSeason>
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

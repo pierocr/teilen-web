@@ -1,3 +1,7 @@
+## Amigo Secreto
+
+[Configuración del grupo privado, variables y publicación de /amigo-secreto](docs/amigo-secreto.md)
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

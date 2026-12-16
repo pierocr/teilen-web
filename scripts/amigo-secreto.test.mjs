@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { draw } from "../src/lib/amigo-secreto/draw.ts";
+
+test("10.000 sorteos con exclusiones bidireccionales", () => {
+  for (let k = 0; k < 10000; k++) {
+    const size = 4 + k % 25;
+    const pairs = [[0, 1], [2, 3]];
+    if (size > 5) pairs.push([1, 4], [0, 5]);
+    const result = draw(size, pairs);
+    assert.equal(new Set(result).size, size);
+    for (let i = 0; i < size; i++) {
+      assert.ok(result[i] >= 0 && result[i] < size && result[i] !== i);
+    }
+    for (const [a, b] of pairs) {
+      assert.notEqual(result[a], b);
+      assert.notEqual(result[b], a);
+    }
+  }
+});
+
+test("límites y grupos imposibles incluso con candidatos individuales", () => {
+  assert.deepEqual(draw(2, []), [1, 0]);
+  assert.equal(draw(3, [[0, 1]]), null);
+  assert.equal(draw(4, [[0, 1], [0, 2], [1, 2]]), null);
+  assert.equal(draw(100, []).length, 100);
+});
+
+test("horas de Santiago con verano, invierno y cambios de hora", async () => {
+  const { eventInstant } = await import("../src/lib/amigo-secreto/model.ts");
+  assert.equal(eventInstant("2026-12-24", "20:30"), "2026-12-24T23:30:00.000Z");
+  assert.equal(eventInstant("2026-06-15", "20:30"), "2026-06-16T00:30:00.000Z");
+  assert.equal(eventInstant("2026-09-06", "00:30"), null);
+  assert.equal(eventInstant("2026-04-04", "23:30"), null);
+});
