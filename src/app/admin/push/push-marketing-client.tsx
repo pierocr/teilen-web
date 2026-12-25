@@ -1,39 +1,521 @@
 "use client";
-
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { apiRequest } from "@/lib/api-client";
+import { useState, useCallback, useEffect } from "react";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { PUSH_CAMPAIGN_CATEGORIES, pushCategoryLabel } from "@/lib/push-marketing";
-
-type Settings = { engine_enabled: boolean; ai_generation_enabled: boolean; sending_enabled: boolean; mode: string; approval_required: boolean; max_push_per_user_per_day: number; allowed_start_time: string; allowed_end_time: string; timezone: string };
-type Campaign = { id: string; name: string; category: string; status: string; scheduled_at: string | null; audience_definition: { type?: string } };
-type Dashboard = { settings: Settings; today: { sent_today: number; scheduled_today: number; pending_approval: number }; upcoming: Campaign[] };
-type Analytics = { totals: { sent: number; failed: number; opened: number; open_rate: number | null } };
-
-const statusStyle: Record<string, string> = { draft: "bg-slate-100 text-slate-700", pending_approval: "bg-amber-100 text-amber-800", approved: "bg-sky-100 text-sky-800", scheduled: "bg-indigo-100 text-indigo-800", sent: "bg-emerald-100 text-emerald-800", partially_sent: "bg-orange-100 text-orange-800", failed: "bg-rose-100 text-rose-800", cancelled: "bg-slate-200 text-slate-700" };
-const deletableStatuses = new Set(["draft", "pending_approval", "rejected", "cancelled"]);
-const dateText = (value: string | null) => value ? new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Sin programar";
-function Label({ children }: { children: React.ReactNode }) { return <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{children}</span>; }
-
-export function PushMarketingClient() {
+import { pushCategoryLabel } from "@/lib/push-marketing";
+import {
+  type Overview,
+  type Run,
+  type Slot,
+  type Campaign,
+  call,
+  plus,
+  label,
+  modes,
+  statuses,
+  audiences,
+} from "./model";
+import { Agenda, CampaignTable, Icon, Dialog } from "./ui";
+import { Analytics, Audience, Automation, Health } from "./sections";
+import { Editor } from "./editor";
+import "./push.css";
+const tabs = {
+  home: "Resumen",
+  calendar: "Calendario",
+  campaigns: "Campañas",
+  settings: "Automatización",
+  audience: "Audiencia",
+  analytics: "Métricas",
+  system: "Sistema",
+};
+type Tab = keyof typeof tabs;
+export function PushMarketingClient({
+  initial = "home",
+  campaignId,
+}: {
+  initial?: Tab;
+  campaignId?: string;
+}) {
   const { logout } = useAuth();
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null); const [campaigns, setCampaigns] = useState<Campaign[]>([]); const [analytics, setAnalytics] = useState<Analytics | null>(null); const [loading, setLoading] = useState(true); const [message, setMessage] = useState<string | null>(null); const [isGenerating, setIsGenerating] = useState(false); const [count, setCount] = useState(8); const [selectedCategories, setSelectedCategories] = useState<string[]>(["feature_discovery"]); const [campaignBrief, setCampaignBrief] = useState(""); const [startDate, setStartDate] = useState(""); const [endDate, setEndDate] = useState(""); const [dailyFrequency, setDailyFrequency] = useState(1);
-  const load = useCallback(async () => { setLoading(true); try { const [d, c, a] = await Promise.all([apiRequest<Dashboard>("/admin/push/dashboard"), apiRequest<Campaign[]>("/admin/push/campaigns?limit=40"), apiRequest<Analytics>("/admin/push/analytics")]); setDashboard(d); setCampaigns(c); setAnalytics(a); } catch (error) { setMessage(error instanceof Error ? error.message : "No se pudo cargar Push Marketing."); } finally { setLoading(false); } }, []);
-  useEffect(() => { void load(); }, [load]);
-  const patch = async (value: Partial<Settings>) => { try { const settings = await apiRequest<Settings>("/admin/push/settings", { method: "PATCH", body: JSON.stringify(value) }); setDashboard((current) => current ? { ...current, settings } : current); setMessage("Configuración actualizada."); } catch (error) { setMessage(error instanceof Error ? error.message : "No se pudo actualizar."); } };
-  const generate = async (event: FormEvent) => { event.preventDefault(); if (isGenerating) return; if (!selectedCategories.length) { setMessage("Selecciona al menos una categoría."); return; } if (selectedCategories.includes("cyberday") && !campaignBrief.trim()) { setMessage("Para CyberDay agrega un brief comercial verificable: oferta, vigencia y condiciones que se pueden comunicar."); return; } setIsGenerating(true); setMessage("La IA está generando los borradores. Esto puede tomar unos segundos…"); try { const result = await apiRequest<{ generated: number }>("/admin/push/campaigns/generate", { method: "POST", body: JSON.stringify({ count, categories: selectedCategories, objective: "engagement", instructions: campaignBrief.trim() || undefined, start_date: startDate || undefined, end_date: endDate || undefined, daily_frequency: dailyFrequency }) }); setMessage(`${result.generated} campañas creadas como borradores.`); await load(); } catch (error) { setMessage(error instanceof Error ? error.message : "No se pudieron generar campañas."); } finally { setIsGenerating(false); } };
-  const toggleCategory = (category: string) => setSelectedCategories((current) => current.includes(category) ? current.filter((value) => value !== category) : [...current, category]);
-  const action = async (id: string, actionName: "approve" | "cancel" | "test" | "delete") => { if (actionName === "delete" && !window.confirm("¿Eliminar esta campaña y su historial? Esta acción no se puede deshacer.")) return; try { await apiRequest(`/admin/push/campaigns/${id}${actionName === "delete" ? "" : `/${actionName}`}`, { method: actionName === "delete" ? "DELETE" : "POST" }); setMessage(actionName === "test" ? "Push de prueba enviado al dispositivo autorizado." : actionName === "delete" ? "Campaña eliminada." : actionName === "approve" ? "Campaña aprobada." : "Campaña cancelada."); await load(); } catch (error) { setMessage(error instanceof Error ? error.message : "La acción no pudo completarse."); } };
-  const settings = dashboard?.settings;
-  return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl space-y-7">
-    <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-semibold text-emerald-700">TEILEN ADMIN</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Push Marketing</h1><p className="mt-2 text-sm text-slate-600">Campañas con IA, revisión humana y controles de entrega en backend.</p></div><div className="flex flex-wrap gap-3"><button type="button" onClick={() => void load()} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-100">Actualizar</button><button type="button" onClick={logout} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-emerald-200 hover:text-emerald-700">Cerrar sesión</button></div></header>
-    {message && <div aria-live="polite" className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm">{message}</div>}
-    {loading || !dashboard ? <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500">Cargando estado del motor…</div> : <>
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[["Motor", settings?.engine_enabled ? "Activo" : "Detenido"], ["Modo", settings?.mode], ["IA", settings?.ai_generation_enabled ? "Activa" : "Pausada"], ["Envíos", settings?.sending_enabled ? "Activos" : "Pausados"], ["Aprobación", settings?.approval_required ? "Obligatoria" : "Opcional"]].map(([label, value]) => <div key={label} className="rounded-lg border border-slate-200 bg-white p-4"><Label>{label}</Label><p className="mt-2 text-lg font-semibold">{value}</p></div>)}</section>
-      <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]"><div className="rounded-lg border border-slate-200 bg-white p-5"><div className="flex items-center justify-between"><h2 className="font-semibold">Control del motor</h2><span className="text-xs text-slate-500">{settings?.timezone}</span></div><div className="mt-5 grid gap-4 sm:grid-cols-3"><div><Label>Máximo diario</Label><p className="mt-1 text-2xl font-semibold">{settings?.max_push_per_user_per_day}</p></div><div><Label>Horario</Label><p className="mt-1 text-2xl font-semibold">{String(settings?.allowed_start_time).slice(0, 5)}–{String(settings?.allowed_end_time).slice(0, 5)}</p></div><div><Label>Hoy</Label><p className="mt-1 text-2xl font-semibold">{dashboard.today.sent_today} enviadas</p></div></div><div className="mt-6 flex flex-wrap gap-3"><button onClick={() => void patch({ sending_enabled: !settings?.sending_enabled })} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white">{settings?.sending_enabled ? "Pausar todos los envíos" : "Reanudar envíos"}</button><button onClick={() => { if (window.confirm("Esto detiene inmediatamente todos los envíos programados. ¿Continuar?")) void patch({ sending_enabled: false, engine_enabled: false }); }} className="rounded-md border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700">Detener motor</button></div></div>
-      <div className="rounded-lg border border-slate-200 bg-white p-5"><h2 className="font-semibold">Métricas</h2><dl className="mt-4 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-slate-500">Enviadas</dt><dd className="mt-1 text-xl font-semibold">{analytics?.totals.sent ?? 0}</dd></div><div><dt className="text-slate-500">Fallidas</dt><dd className="mt-1 text-xl font-semibold">{analytics?.totals.failed ?? 0}</dd></div><div><dt className="text-slate-500">Abiertas</dt><dd className="mt-1 text-xl font-semibold">{analytics?.totals.opened ?? 0}</dd></div><div><dt className="text-slate-500">Open rate</dt><dd className="mt-1 text-xl font-semibold">{analytics?.totals.open_rate == null ? "N/A" : `${Math.round(analytics.totals.open_rate * 100)}%`}</dd></div></dl></div></section>
-      <section className="grid gap-4 lg:grid-cols-[1fr_2fr]"><form onSubmit={generate} aria-busy={isGenerating} className="rounded-lg border border-slate-200 bg-white p-5"><h2 className="font-semibold">Generar campañas con IA</h2><p className="mt-1 text-sm text-slate-600">Siempre se crean en borrador: no se envía nada desde este formulario.</p><div className="mt-5 grid grid-cols-2 gap-3"><label><Label>Desde</Label><input disabled={isGenerating} value={startDate} onChange={(event) => setStartDate(event.target.value)} type="date" className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 disabled:bg-slate-100" /></label><label><Label>Hasta</Label><input disabled={isGenerating} value={endDate} onChange={(event) => setEndDate(event.target.value)} type="date" className="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 disabled:bg-slate-100" /></label></div><label className="mt-4 block"><Label>Frecuencia diaria</Label><select disabled={isGenerating} value={dailyFrequency} onChange={(event) => setDailyFrequency(Number(event.target.value))} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 disabled:bg-slate-100"><option value={1}>1 Push al día</option><option value={2}>2 Push al día</option><option value={3}>3 Push al día</option></select></label><label className="mt-4 block"><Label>Cantidad si no hay fechas</Label><input disabled={isGenerating} value={count} onChange={(event) => setCount(Math.max(1, Math.min(90, Number(event.target.value))))} type="number" min="1" max="90" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 disabled:bg-slate-100" /></label><fieldset disabled={isGenerating} className="mt-4"><legend><Label>Categorías y orden de distribución</Label></legend><p className="mt-1 text-xs text-slate-500">La primera categoría seleccionada se asigna al primer horario y el orden se repite.</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{PUSH_CAMPAIGN_CATEGORIES.map((item) => <label key={item.value} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input type="checkbox" checked={selectedCategories.includes(item.value)} onChange={() => toggleCategory(item.value)} />{selectedCategories.includes(item.value) && <span className="rounded-full bg-emerald-700 px-1.5 py-0.5 text-xs font-semibold text-white">{selectedCategories.indexOf(item.value) + 1}</span>}{item.label}</label>)}</div></fieldset><label className="mt-4 block"><Label>Brief comercial verificable {selectedCategories.includes("cyberday") ? "(obligatorio para CyberDay)" : "(opcional)"}</Label><textarea disabled={isGenerating} value={campaignBrief} onChange={(event) => setCampaignBrief(event.target.value)} maxLength={1000} rows={4} placeholder="Ej.: Oferta CyberDay confirmada, vigencia, condiciones y enlace de destino." className="mt-1 w-full resize-y rounded-md border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100" /><p className="mt-1 text-xs text-slate-500">Incluye solo datos reales que se pueden comunicar. La IA no inventará precios, descuentos ni condiciones.</p></label><button disabled={isGenerating} className="mt-5 flex w-full items-center justify-center gap-2 rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-wait disabled:bg-emerald-500">{isGenerating && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}{isGenerating ? "Generando borradores…" : "Generar borradores"}</button></form>
-      <div className="rounded-lg border border-slate-200 bg-white"><div className="flex items-center justify-between px-5 py-4"><div><h2 className="font-semibold">Campañas</h2><p className="text-sm text-slate-600">Calendario y aprobaciones recientes.</p></div><Link href="/admin/push/calendar" className="text-sm font-semibold text-emerald-700">Ver calendario</Link></div><div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Campaña</th><th className="px-3 py-3">Fecha</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3">Audiencia</th><th className="px-5 py-3 text-right">Acciones</th></tr></thead><tbody>{campaigns.map((campaign) => <tr key={campaign.id} className="border-b border-slate-100"><td className="px-5 py-3"><Link href={`/admin/push/campaigns/${campaign.id}`} className="font-medium text-emerald-700">{campaign.name}</Link><p className="text-xs text-slate-500">{pushCategoryLabel(campaign.category)}</p></td><td className="px-3 py-3 text-slate-600">{dateText(campaign.scheduled_at)}</td><td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusStyle[campaign.status] || statusStyle.draft}`}>{campaign.status}</span></td><td className="px-3 py-3 text-slate-600">{campaign.audience_definition?.type || "all"}</td><td className="px-5 py-3"><div className="flex flex-wrap justify-end gap-x-3 gap-y-2 whitespace-nowrap"><button type="button" onClick={() => void action(campaign.id, "test")} className="font-semibold text-slate-700 hover:text-emerald-700">Enviar prueba</button>{campaign.status === "draft" || campaign.status === "pending_approval" ? <button type="button" onClick={() => void action(campaign.id, "approve")} className="font-semibold text-emerald-700">Aprobar</button> : campaign.status === "approved" || campaign.status === "scheduled" ? <button type="button" onClick={() => void action(campaign.id, "cancel")} className="font-semibold text-rose-700">Cancelar</button> : null}{deletableStatuses.has(campaign.status) && <button type="button" onClick={() => void action(campaign.id, "delete")} className="font-semibold text-rose-700 hover:text-rose-900">Eliminar</button>}</div></td></tr>)}</tbody></table></div></div></section>
-    </>}</div></main>;
+  const [data, setData] = useState<Overview | null>(null);
+  const [tab, setTab] = useState<Tab>(initial);
+  const [edit, setEdit] = useState<Campaign | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false),
+    [msg, setMsg] = useState(""),
+    [error, setError] = useState("");
+  const [slots, setSlots] = useState<Slot[] | null>(null),
+    [start, setStart] = useState(""),
+    [audience, setAudience] = useState("all"),
+    [brief, setBrief] = useState("");
+  const [period, setPeriod] = useState(""),
+    [monthly, setMonthly] = useState(false);
+  const [batch, setBatch] = useState("");
+  const [query, setQuery] = useState(""),
+    [filter, setFilter] = useState(""),
+    [selected, setSelected] = useState<string[]>([]);
+  const load = useCallback(async () => {
+    const result = await call<Overview>("/overview");
+    setData(result);
+    setSelected([]);
+  }, []);
+  const run: Run = useCallback(
+    async (fn, refresh = true) => {
+      setBusy(true);
+      setMsg("");
+      setError("");
+      try {
+        const text = await fn();
+        setMsg(text);
+        if (refresh) await load();
+      } catch (e) {
+        setError(
+          e instanceof Error ? e.message : "No se pudo completar la operación.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load],
+  );
+  useEffect(() => {
+    void Promise.all([
+      call<Overview>("/overview"),
+      campaignId ? call<Campaign>("/campaigns/" + campaignId) : undefined,
+    ])
+      .then(([o, c]) => {
+        setData(o);
+        setEdit(c);
+      })
+      .catch((e) => setError(e.message));
+  }, [campaignId]);
+  function open(id: string) {
+    void run(async () => {
+      setEdit(await call<Campaign>("/campaigns/" + id));
+      return "";
+    }, false);
+  }
+  function close() {
+    setEdit(undefined);
+    setSlots(null);
+    setError("");
+  }
+  const refresh = () => void run(async () => "");
+  if (!data)
+    return (
+      <main className="push">
+        <div className="p-wrap">
+          {error ? (
+            <>
+              <p role="alert">{error}</p>
+              <button onClick={refresh}>Reintentar</button>
+            </>
+          ) : (
+            "Cargando campañas…"
+          )}
+        </div>
+      </main>
+    );
+  const { settings: s, today, campaigns } = data;
+  const tz = s.timezone;
+  const from = period || today;
+  const monthStart = from.slice(0, 7) + "-01";
+  const monthDays = new Date(
+    Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0),
+  ).getUTCDate();
+  const scheduled = campaigns
+    .filter((r) => r.status === "scheduled")
+    .sort((a, b) =>
+      String(a.scheduled_at).localeCompare(String(b.scheduled_at)),
+    );
+  const rows = campaigns.filter(
+    (r) =>
+      (!batch || batch === r.ai_generation_id) &&
+      (!filter || filter === r.status) &&
+      r.name.toLowerCase().includes(query.toLowerCase()),
+  );
+  const selectable = rows
+    .filter(
+      (r) =>
+        ["draft", "pending_approval", "approved", "paused"].includes(
+          r.status,
+        ) &&
+        r.scheduled_at &&
+        Date.parse(r.scheduled_at) > Date.parse(data.now),
+    )
+    .slice(0, 14);
+  const simulate = (date = plus(today, 1)) =>
+    void run(async () => {
+      const result = await call<{ slots: Slot[] }>("/simulate", {
+        start: date,
+      });
+      setStart(date);
+      setSlots(result.slots);
+      return "";
+    }, false);
+  const modalError = error && <p role="alert">{error}</p>;
+  return (
+    <main className="push" aria-busy={busy}>
+      <header>
+        <div className="p-wrap p-line">
+          <div className="p-inline">
+            <a href="/app">Teilen</a>
+            <span>Notificaciones push</span>
+          </div>
+          <div className="p-inline">
+            <button className="plain" aria-label="Actualizar" onClick={refresh}>
+              <Icon name="refresh" />
+            </button>
+            <button className="plain" onClick={logout}>
+              <Icon name="exit" />
+              Salir
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="p-wrap">
+        <div className="p-line">
+          <div className="p-inline">
+            <h1>{tabs[tab]}</h1>
+            <span
+              className={
+                "p-tag " +
+                (s.sending_enabled && s.engine_enabled && s.mode !== "OFF"
+                  ? "scheduled"
+                  : "paused")
+              }
+            >
+              <Icon name="pause" />
+              {s.sending_enabled && s.engine_enabled && s.mode !== "OFF"
+                ? "Envíos activos"
+                : "Envíos pausados"}
+            </span>
+          </div>
+          <div className="p-inline">
+            <button onClick={() => simulate()}>
+              <Icon name="calendar" />
+              Simular semana
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                close();
+                setEdit(null);
+              }}
+            >
+              <Icon name="add" />
+              Nueva campaña
+            </button>
+          </div>
+        </div>
+        <nav aria-label="Notificaciones push">
+          {(Object.keys(tabs) as Tab[]).map((k) => (
+            <button
+              key={k}
+              aria-current={tab === k ? "page" : undefined}
+              onClick={() => {
+                setTab(k);
+                setMsg("");
+                setError("");
+              }}
+            >
+              <Icon name={k} />
+              {tabs[k]}
+            </button>
+          ))}
+        </nav>
+        {busy && <p role="status">Procesando…</p>}
+        {msg && <p role="status">{msg}</p>}
+        {edit === undefined && !slots && modalError}
+        {tab === "home" && (
+          <section className="panel p-stats">
+            {Object.entries({
+              Programadas: scheduled.length,
+              Borradores: campaigns.filter((r) => r.status === "draft").length,
+              Elegibles: data.eligible,
+              Aperturas: data.summary.opened,
+            }).map(([k, v]) => (
+              <div key={k}>
+                {k}
+                <strong>{v.toLocaleString("es-CL")}</strong>
+              </div>
+            ))}
+          </section>
+        )}
+        {(tab === "home" || tab === "calendar") && (
+          <section className="panel">
+            <div className="p-line">
+              <div>
+                <h2>
+                  {tab === "home"
+                    ? "Próximos 7 días"
+                    : monthly
+                      ? "Vista mensual"
+                      : "Vista semanal"}
+                </h2>
+                <p>
+                  {modes[s.mode]} ·{" "}
+                  {tz === "America/Santiago" ? "Santiago de Chile" : tz}
+                  {scheduled[0]
+                    ? " · Próxima prevista el " +
+                      label(scheduled[0].scheduled_at, tz)
+                    : ""}
+                </p>
+              </div>
+              {tab === "calendar" && (
+                <div className="p-inline">
+                  <input
+                    type="date"
+                    value={from}
+                    aria-label="Inicio"
+                    onChange={(e) => setPeriod(e.target.value)}
+                  />
+                  <button
+                    aria-pressed={monthly}
+                    onClick={() => setMonthly(!monthly)}
+                  >
+                    {monthly ? "Ver semana" : "Ver mes"}
+                  </button>
+                </div>
+              )}
+              <button
+                onClick={() => simulate()}
+                disabled={!s.ai_generation_enabled}
+              >
+                <Icon name="ai" />
+                Generar con IA
+              </button>
+            </div>
+            <Agenda
+              rows={campaigns}
+              tz={tz}
+              start={tab === "home" ? today : monthly ? monthStart : from}
+              count={tab === "calendar" && monthly ? monthDays : 7}
+              open={open}
+            />
+          </section>
+        )}
+        {(tab === "home" || tab === "campaigns") && (
+          <section className="panel">
+            <div className="p-line">
+              <h2>
+                {tab === "home" ? "Campañas recientes" : "Todas las campañas"}
+              </h2>
+              {tab === "campaigns" && (
+                <div className="p-inline">
+                  <select
+                    aria-label="Lote"
+                    value={batch}
+                    onChange={(e) => {
+                      setBatch(e.target.value);
+                      setSelected([]);
+                    }}
+                  >
+                    <option value="">Todos los lotes</option>
+                    {Array.from(
+                      new Set(
+                        campaigns
+                          .map((r) => r.ai_generation_id)
+                          .filter(Boolean),
+                      ),
+                    ).map((id, i) => (
+                      <option value={id || ""} key={id}>
+                        Lote {i + 1} · {id?.slice(0, 6)}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label="Buscar"
+                    placeholder="Buscar campaña"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setSelected([]);
+                    }}
+                  />
+                  <select
+                    aria-label="Estado"
+                    value={filter}
+                    onChange={(e) => {
+                      setFilter(e.target.value);
+                      setSelected([]);
+                    }}
+                  >
+                    <option value="">Todos los estados</option>
+                    {Object.entries(statuses).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+            {tab === "campaigns" && (
+              <div className="p-inline tools">
+                <button
+                  onClick={() =>
+                    setSelected(
+                      selected.length ? [] : selectable.map((r) => r.id),
+                    )
+                  }
+                >
+                  {selected.length
+                    ? "Limpiar selección"
+                    : "Seleccionar futuras (" + selectable.length + ")"}
+                </button>
+                <button
+                  disabled={!selected.length || selected.length > 14}
+                  className="primary"
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "¿Aprobar y programar " +
+                          selected.length +
+                          " campañas?",
+                      )
+                    )
+                      void run(async () => {
+                        await call("/campaigns/approve-week", {
+                          ids: selected,
+                          versions: Object.fromEntries(
+                            rows.map((r) => [r.id, r.updated_at]),
+                          ),
+                        });
+                        return "Programación guardada.";
+                      });
+                  }}
+                >
+                  Aprobar y programar ({selected.length})
+                </button>
+              </div>
+            )}
+            <CampaignTable
+              rows={tab === "home" ? campaigns.slice(0, 5) : rows}
+              tz={tz}
+              open={open}
+              selection={selected}
+              toggle={
+                tab === "campaigns"
+                  ? (id) =>
+                      setSelected(
+                        selected.includes(id)
+                          ? selected.filter((i) => i !== id)
+                          : [...selected, id],
+                      )
+                  : undefined
+              }
+            />
+          </section>
+        )}
+        {tab === "settings" && (
+          <Automation key={s.updated_at} data={data} run={run} />
+        )}
+        {tab === "analytics" && <Analytics data={data} />}
+        {tab === "audience" && <Audience data={data} run={run} />}
+        {tab === "system" && <Health data={data} run={run} />}
+      </div>
+      {edit !== undefined && (
+        <Dialog
+          title={edit ? "Detalle de campaña" : "Nueva campaña"}
+          close={close}
+          busy={busy}
+        >
+          <Editor campaign={edit} data={data} run={run} close={close} />
+          {modalError}
+        </Dialog>
+      )}
+      {slots && (
+        <Dialog title="Simulación semanal" close={close} busy={busy}>
+          <p>
+            {slots.length} horarios propuestos · {tz} · Sin guardar ni enviar
+          </p>
+          <div className="p-inline tools">
+            <label>
+              Desde
+              <input
+                type="date"
+                min={plus(today, 1)}
+                value={start}
+                onChange={(e) => {
+                  if (e.target.value) simulate(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              Audiencia
+              <select
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+              >
+                {Object.entries(audiences)
+                  .slice(0, 5)
+                  .map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button onClick={() => simulate(start)}>Variar horarios</button>
+          </div>
+          <Agenda
+            rows={slots.map((v, i) => ({
+              ...v,
+              id: String(i),
+              name: pushCategoryLabel(v.category),
+              status: "draft",
+              updated_at: "",
+              audience,
+            }))}
+            start={start}
+            tz={tz}
+            sim
+            open={() => {}}
+          />
+          <label>
+            Indicaciones para la IA (opcional)
+            <textarea
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+              maxLength={1000}
+              placeholder="Tema de la semana, tono y condiciones verificadas. Omite datos personales."
+            />
+          </label>
+          <div className="p-line">
+            <p>Generar consume IA y guarda borradores para revisión.</p>
+            <button
+              className="primary"
+              disabled={!s.ai_generation_enabled || busy}
+              onClick={() =>
+                void run(async () => {
+                  const r = await call<{
+                    generated: number;
+                    generation_id: string;
+                  }>("/week", {
+                    start,
+                    slots,
+                    audience: { type: audience },
+                    instructions: brief,
+                  });
+                  close();
+                  setBatch(r.generation_id);
+                  setFilter("");
+                  setQuery("");
+                  setPeriod(start);
+                  setMonthly(false);
+                  setTab("calendar");
+                  return (
+                    r.generated + " borradores listos para revisar en Campañas."
+                  );
+                })
+              }
+            >
+              <Icon name="ai" />
+              {busy ? "Generando…" : "Generar borradores con IA"}
+            </button>
+          </div>
+          {modalError}
+        </Dialog>
+      )}
+    </main>
+  );
 }
