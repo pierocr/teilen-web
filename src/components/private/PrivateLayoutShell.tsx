@@ -5,7 +5,6 @@ import { PropsWithChildren } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { cn } from "@/lib/utils";
-import { ChristmasLights } from "@/components/ChristmasSeason";
 
 const userNav = [
   { label: "Dashboard", href: "/app" },
@@ -63,7 +62,6 @@ export function PrivateLayoutShell({ children, isAdmin = false }: PropsWithChild
             </button>
           </div>
         </div>
-        <ChristmasLights />
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

@@ -6,7 +6,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/lib/auth/auth-provider";
-import { ChristmasLights, useChristmas } from "@/components/ChristmasSeason";
 
 function isAppleUserAgent() {
   if (typeof navigator === "undefined") {
@@ -17,7 +16,6 @@ function isAppleUserAgent() {
 }
 
 function LoginForm() {
-  const christmas = useChristmas();
   const router = useRouter();
   const { login, loginWithGoogle, loginWithApple, status, isAuthenticating, error } = useAuth();
   const [correo, setCorreo] = useState("");
@@ -64,11 +62,10 @@ function LoginForm() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
-        <ChristmasLights className="mb-4" />
         <div className="mb-6 flex items-center justify-between">
           <div>
             <Image
-              src={christmas ? "/images/marketing/logo-navidad.png" : "/logo_teilen.png"}
+              src="/logo_teilen.png"
               alt="Teilen"
               width={56}
               height={56}

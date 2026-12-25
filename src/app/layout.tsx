@@ -6,7 +6,6 @@ import { Toaster } from "@/components/Toaster";
 import { PWAInstaller } from "@/components/PWAInstaller";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { PublicSiteFrame } from "@/components/marketing/PublicSiteFrame";
-import { ChristmasSeason } from "@/components/ChristmasSeason";
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_TITLE,
@@ -150,7 +149,7 @@ export default function RootLayout({
   return (
     <html lang="es-CL">
       <body className={`${font.className} min-h-dvh antialiased`}>
-        <ChristmasSeason><LanguageProvider>
+        <LanguageProvider>
           <a href="#main-content" className="skip-link">
             Saltar al contenido principal
           </a>
@@ -177,7 +176,7 @@ export default function RootLayout({
           <PublicSiteFrame><main id="main-content">{children}</main></PublicSiteFrame>
           <Toaster />
           <PWAInstaller />
-        </LanguageProvider></ChristmasSeason>
+        </LanguageProvider>
         <SiteAnalytics />
       </body>
     </html>
