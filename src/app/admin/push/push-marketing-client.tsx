@@ -16,6 +16,7 @@ import {
 } from "./model";
 import { Agenda, CampaignTable, Icon, Dialog } from "./ui";
 import { Analytics, Audience, Automation, Health } from "./sections";
+import { Consent } from "./consent";
 import { Editor } from "./editor";
 import "./push.css";
 const tabs = {
@@ -24,6 +25,7 @@ const tabs = {
   campaigns: "Campañas",
   settings: "Automatización",
   audience: "Audiencia",
+  consent: "Consentimiento",
   analytics: "Métricas",
   system: "Sistema",
 };
@@ -410,6 +412,7 @@ export function PushMarketingClient({
           <Automation key={s.updated_at} data={data} run={run} />
         )}
         {tab === "analytics" && <Analytics data={data} />}
+        {tab === "consent" && <Consent data={data} />}
         {tab === "audience" && <Audience data={data} run={run} />}
         {tab === "system" && <Health data={data} run={run} />}
       </div>

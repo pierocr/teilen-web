@@ -68,6 +68,7 @@ export type Slot = {
   scheduled_at: string;
 };
 export type Overview = {
+  consent?: import("./consent").ConsentReport;
   now: string;
   settings: Settings;
   today: string;
